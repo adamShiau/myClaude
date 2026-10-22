@@ -1,0 +1,27 @@
+# 機密
+.env
+.env.*
+!.env.example
+
+# 暫存 / 輸出
+tmp/
+*.log
+
+# Claude Code 本機設定
+.claude/settings.local.json
+
+# Node
+node_modules/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS / 編輯器
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

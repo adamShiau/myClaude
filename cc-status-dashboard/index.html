@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工作資料夾</title>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<style>
+  :root {
+    --bg: #f6f6f4; --card: #ffffff; --text: #1d1d1b; --muted: #6b6b66; --line: #e3e3de;
+    --busy: #c2410c; --busy-bg: #fff1e8; --idle: #15803d; --idle-bg: #ebf7ef;
+    --off: #8a8a84; --off-bg: #efefeb; --accent: #2f5bd3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161615; --card: #1f1f1d; --text: #ececea; --muted: #9a9a94; --line: #2f2f2c;
+      --busy: #fb923c; --busy-bg: #3a2416; --idle: #4ade80; --idle-bg: #15301f;
+      --off: #8a8a84; --off-bg: #2a2a27; --accent: #7c9cf5;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.55 "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 16px 60px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 26px; margin: 0; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .summary { margin: 6px 0 22px; color: var(--muted); }
+  .summary b { color: var(--text); }
+  h2 { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .04em; margin: 26px 0 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  a.card { display: block; background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+           padding: 14px 16px; color: inherit; text-decoration: none; border-left: 4px solid var(--off); }
+  a.card:hover { border-color: var(--accent); }
+  a.card.busy { border-left-color: var(--busy); }
+  a.card.idle { border-left-color: var(--idle); }
+  .name { font-size: 18px; font-weight: 600; word-break: break-all; }
+  .parent { color: var(--muted); font-size: 12px; word-break: break-all; margin-top: 2px; }
+  .row { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; gap: 8px; }
+  .badge { font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px;
+           background: var(--off-bg); color: var(--off); white-space: nowrap; }
+  .badge.busy { background: var(--busy-bg); color: var(--busy); }
+  .badge.idle { background: var(--idle-bg); color: var(--idle); }
+  .when { font-size: 13px; color: var(--muted); }
+  .warn { color: var(--busy); font-size: 12px; margin-top: 6px; }
+  .sess { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 13px; }
+  .sess-head { display: flex; align-items: center; gap: 6px; }
+  .sess-count { margin-left: auto; color: var(--muted); white-space: nowrap; }
+  .sess-count b.on { color: var(--busy); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--off); flex: none; }
+  .dot.busy { background: var(--busy); } .dot.idle { background: var(--idle); }
+  .subs { margin: 4px 0 0 14px; padding: 0; list-style: none; font-size: 13px; }
+  .subs li { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; }
+  .subs .type { font-weight: 600; color: var(--busy); white-space: nowrap; }
+  .subs .desc { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stats { display: flex; gap: 12px; flex-wrap: wrap; margin: 14px 0 22px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; min-width: 150px; }
+  .stat .num { font-size: 28px; font-weight: 700; line-height: 1.2; }
+  .stat .lbl { font-size: 13px; color: var(--muted); }
+  /* 詳細頁 */
+  .back { color: var(--accent); text-decoration: none; font-size: 14px; }
+  .facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 18px 0;
+           background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .facts dt { color: var(--muted); } .facts dd { margin: 0; word-break: break-all; }
+  .doc { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 4px 20px 16px;
+         overflow-x: auto; }
+  .doc table { border-collapse: collapse; font-size: 13px; }
+  .doc th, .doc td { border: 1px solid var(--line); padding: 4px 8px; }
+  .doc code { font-size: 13px; background: var(--off-bg); padding: 1px 4px; border-radius: 4px; }
+  .doc pre { white-space: pre-wrap; }
+  .empty { color: var(--muted); }
+  .launch { font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 6px; cursor: pointer;
+            border: 1px solid var(--accent); background: transparent; color: var(--accent); white-space: nowrap; }
+  .launch:hover { background: var(--accent); color: var(--card); }
+  .launch:disabled { border-color: var(--line); color: var(--muted); background: transparent; cursor: not-allowed; }
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: calc(100% - 32px);
+           background: var(--text); color: var(--bg); padding: 8px 16px; border-radius: 8px; font-size: 14px;
+           opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="toast"></div>
+<script>
+const app = document.getElementById("app");
+const STATE = { busy: "執行中", idle: "閒置", off: "未開啟" };
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function ago(iso, now) {
+  if (!iso) return "從未啟動 Claude Code";
+  const m = Math.floor((new Date(now) - new Date(iso)) / 60000);
+  if (m < 1) return "剛剛";
+  if (m < 60) return `${m} 分鐘前`;
+  if (m < 60 * 24) return `${Math.floor(m / 60)} 小時前`;
+  return `${Math.floor(m / 1440)} 天前`;
+}
+
+// 開新的 Claude Code 終端機；已有 session 開著（執行中／閒置）的資料夾不開（server 端也會再擋一次）
+function launchBtn(f) {
+  const why = !f.exists ? "資料夾已不存在" : f.state !== "off" ? "已有 session 開著" : "";
+  return `<button class="launch" data-key="${esc(f.key)}" ${why ? `disabled title="${why}"` : `title="在新終端機開 claude"`}>▶ 開啟 Claude</button>`;
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 3000);
+}
+
+app.addEventListener("click", async e => {
+  const b = e.target.closest("button.launch");
+  if (!b) return;
+  e.preventDefault(); // 按鈕在卡片連結裡，不要順便切到詳細頁
+  b.disabled = true;
+  try {
+    const res = await fetch("/api/launch?key=" + encodeURIComponent(b.dataset.key), { method: "POST" });
+    const j = await res.json();
+    toast(j.message || j.error);
+  } catch { toast("無法連到 dashboard server"); }
+  setTimeout(() => { b.disabled = false; }, 3000); // 避免連點開出好幾個視窗
+});
+
+function card(f, now) {
+  return `<a class="card ${f.state}" href="#/f/${encodeURIComponent(f.key)}">
+    <div class="name">${esc(f.name)}</div>
+    <div class="parent">${esc(f.parent)}</div>
+    ${f.exists ? "" : `<div class="warn">⚠ 資料夾已不存在</div>`}
+    <div class="row"><span class="badge ${f.state}">${STATE[f.state]}</span>
+      <span class="when" title="${esc(f.last_used || "")}">${ago(f.last_used, now)}</span></div>
+    <div class="row">${launchBtn(f)}</div>
+    ${f.running.map(sessionBlock).join("")}
+  </a>`;
+}
+
+// 一個 session（主管）一列：在做事的員工數／累計派過，底下列出在做事的員工
+function sessionBlock(s) {
+  const n = s.subagents.length;
+  return `<div class="sess">
+    <div class="sess-head"><span class="dot ${s.status}"></span><b>${esc(s.name)}</b>
+      <span class="sess-count"><b class="${n ? "on" : ""}">${n}</b> 員工在做事 · 累計 ${s.total}</span></div>
+    ${subList(s.subagents)}
+  </div>`;
+}
+
+function subList(subs) {
+  if (!subs.length) return "";
+  return `<ul class="subs">${subs.map(s => `<li><span class="type">${"↳".repeat(s.depth)} ${esc(s.type)}</span>
+    <span class="desc" title="${esc(s.description)}">${esc(s.description)}</span></li>`).join("")}</ul>`;
+}
+
+async function home() {
+  const { now, folders } = await (await fetch("/api/folders")).json();
+  if (location.hash.startsWith("#/f/")) return; // 輪詢回來時使用者已切到詳細頁
+  const on = folders.filter(f => f.state !== "off"), off = folders.filter(f => f.state === "off");
+  const sessions = folders.flatMap(f => f.running);
+  const busy = sessions.filter(s => s.status === "busy").length;
+  const subs = sessions.reduce((n, s) => n + s.subagents.length, 0);
+  app.innerHTML = `
+    <header><h1>工作資料夾</h1><span class="meta">更新於 ${now.slice(11)} · 每 5 秒自動刷新</span></header>
+    <div class="stats">
+      <div class="stat"><div class="num">${busy} <small style="font-size:15px;color:var(--muted)">/ ${sessions.length}</small></div>
+        <div class="lbl">主管（session）在做事 / 開著</div></div>
+      <div class="stat"><div class="num">${subs}</div><div class="lbl">員工（subagent）在做事</div></div>
+      <div class="stat"><div class="num">${folders.length}</div><div class="lbl">工作資料夾</div></div>
+    </div>
+    ${on.length ? `<h2>開著的 SESSION</h2><div class="grid">${on.map(f => card(f, now)).join("")}</div>` : ""}
+    <h2>其他資料夾</h2>
+    ${off.length ? `<div class="grid">${off.map(f => card(f, now)).join("")}</div>` : `<p class="empty">無</p>`}`;
+}
+
+async function detailPage(key) {
+  const res = await fetch("/api/folder?key=" + encodeURIComponent(key));
+  if (!res.ok) { app.innerHTML = `<a class="back" href="#/">← 所有資料夾</a><p>找不到這個資料夾。</p>`; return; }
+  const f = await res.json();
+  const sess = f.running.length ? f.running.map(sessionBlock).join("") : "無";
+  const p = f.progress;
+  const body = p ? (window.marked ? marked.parse(p.text) : `<pre>${esc(p.text)}</pre>`)
+                 : `<p class="empty">這個資料夾沒有 進度與待辦.md</p>`;
+  app.innerHTML = `
+    <a class="back" href="#/">← 所有資料夾</a>
+    <header style="margin-top:12px"><h1>${esc(f.name)}</h1><span class="badge ${f.state}">${STATE[f.state]}</span>${launchBtn(f)}</header>
+    <dl class="facts">
+      <dt>路徑</dt><dd>${esc(f.path)}</dd>
+      <dt>Session</dt><dd>${sess}</dd>
+      <dt>最後使用</dt><dd>${f.last_used ? esc(f.last_used.replace("T", " ")) + `（共 ${f.sessions} 個 session）` : "從未啟動 Claude Code"}</dd>
+      <dt>最後提問</dt><dd>${esc(f.last_prompt || "—")}</dd>
+      <dt>進度檔</dt><dd>${p ? esc(p.path) + `（更新於 ${esc(p.mtime.replace("T", " "))}）` : "—"}</dd>
+    </dl>
+    <div class="doc">${body}</div>`;
+}
+
+function route() {
+  const m = location.hash.match(/^#\/f\/(.+)$/);
+  m ? detailPage(decodeURIComponent(m[1])) : home();
+}
+window.addEventListener("hashchange", route);
+setInterval(() => { if (!location.hash.startsWith("#/f/")) home(); }, 5000);
+route();
+</script>
+</body>
+</html>

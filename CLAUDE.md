@@ -20,7 +20,7 @@ myClaude/
 
 | 目錄 | 主題 | 狀態 |
 |------|------|------|
-| _(尚無)_ | | |
+| `cc-status-dashboard` | Claude Code 工作資料夾狀態 dashboard（本機 live 網頁） | 第一版可用 |
 
 ## 工作規則
 

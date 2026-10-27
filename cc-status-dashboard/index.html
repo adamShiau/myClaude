@@ -72,6 +72,8 @@
   .launch { font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 6px; cursor: pointer;
             border: 1px solid var(--accent); background: transparent; color: var(--accent); white-space: nowrap; }
   .launch:hover { background: var(--accent); color: var(--card); }
+  .launch.remove { border-color: var(--busy); color: var(--busy); }
+  .launch.remove:hover { background: var(--busy); color: var(--card); }
   .launch:disabled { border-color: var(--line); color: var(--muted); background: transparent; cursor: not-allowed; }
   #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: calc(100% - 32px);
            background: var(--text); color: var(--bg); padding: 8px 16px; border-radius: 8px; font-size: 14px;
@@ -102,6 +104,11 @@ function launchBtn(f) {
   return `<button class="launch" data-key="${esc(f.key)}" ${why ? `disabled title="${why}"` : `title="在新終端機開 claude"`}>▶ 開啟 Claude</button>`;
 }
 
+// 資料夾已不存在（例如改名、搬走）才能從 dashboard 移除；只隱藏，不刪 session 記錄
+function removeBtn(f) {
+  return f.exists ? "" : `<button class="launch remove" data-key="${esc(f.key)}" title="從 dashboard 移除（不刪 session 記錄）">✕ 移除</button>`;
+}
+
 let toastTimer;
 function toast(msg) {
   const t = document.getElementById("toast");
@@ -113,6 +120,7 @@ app.addEventListener("click", async e => {
   const b = e.target.closest("button.launch");
   if (!b) return;
   e.preventDefault(); // 按鈕在卡片連結裡，不要順便切到詳細頁
+  if (b.classList.contains("remove")) return removeFolder(b);
   b.disabled = true;
   try {
     const res = await fetch("/api/launch?key=" + encodeURIComponent(b.dataset.key), { method: "POST" });
@@ -122,6 +130,22 @@ app.addEventListener("click", async e => {
   setTimeout(() => { b.disabled = false; }, 3000); // 避免連點開出好幾個視窗
 });
 
+async function removeFolder(b) {
+  const key = b.dataset.key;
+  if (!confirm(`從 dashboard 移除這個資料夾？
+${key}
+
+只是隱藏，不會刪除 session 記錄；資料夾重新出現時會自動恢復顯示。`)) return;
+  b.disabled = true;
+  try {
+    const res = await fetch("/api/hide?key=" + encodeURIComponent(key), { method: "POST" });
+    const j = await res.json();
+    toast(j.message || j.error);
+    if (res.ok) location.hash.startsWith("#/f/") ? (location.hash = "#/") : home();
+  } catch { toast("無法連到 dashboard server"); }
+  b.disabled = false;
+}
+
 function card(f, now) {
   return `<a class="card ${f.state}" href="#/f/${encodeURIComponent(f.key)}">
     <div class="name">${esc(f.name)}</div>
@@ -129,7 +153,7 @@ function card(f, now) {
     ${f.exists ? "" : `<div class="warn">⚠ 資料夾已不存在</div>`}
     <div class="row"><span class="badge ${f.state}">${STATE[f.state]}</span>
       <span class="when" title="${esc(f.last_used || "")}">${ago(f.last_used, now)}</span></div>
-    <div class="row">${launchBtn(f)}</div>
+    <div class="row">${launchBtn(f)}${removeBtn(f)}</div>
     ${f.running.map(sessionBlock).join("")}
   </a>`;
 }
@@ -180,7 +204,7 @@ async function detailPage(key) {
                  : `<p class="empty">這個資料夾沒有 進度與待辦.md</p>`;
   app.innerHTML = `
     <a class="back" href="#/">← 所有資料夾</a>
-    <header style="margin-top:12px"><h1>${esc(f.name)}</h1><span class="badge ${f.state}">${STATE[f.state]}</span>${launchBtn(f)}</header>
+    <header style="margin-top:12px"><h1>${esc(f.name)}</h1><span class="badge ${f.state}">${STATE[f.state]}</span>${launchBtn(f)}${removeBtn(f)}</header>
     <dl class="facts">
       <dt>路徑</dt><dd>${esc(f.path)}</dd>
       <dt>Session</dt><dd>${sess}</dd>

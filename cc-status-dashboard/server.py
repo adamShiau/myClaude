@@ -22,6 +22,16 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 import cc_status as cs  # noqa: E402
 
+# 使用者從 dashboard 移除的資料夾（norm 後的路徑）。只隱藏，不動 ~/.claude 裡的 session 記錄
+HIDDEN_FILE = HERE / "tmp" / "hidden.json"
+
+
+def load_hidden():
+    try:
+        return set(json.loads(HIDDEN_FILE.read_text(encoding="utf-8")))
+    except (OSError, json.JSONDecodeError):
+        return set()
+
 
 def collect_sessions():
     """開著的 session（主管）與其 subagent（員工）：cwd → [{name, status, subagents, total}]。
@@ -63,8 +73,12 @@ def collect():
     for f in cs.watched_folders():
         paths.setdefault(cs.norm(f), f)
 
+    hidden = load_hidden()
     folders = {}
     for k, path in paths.items():
+        exists = Path(path).exists()
+        if k in hidden and not exists:  # 資料夾又出現（例如改回原名）就自動恢復顯示
+            continue
         p = projects.get(k)
         sess = running.get(k, [])
         statuses = {s["status"] for s in sess}
@@ -78,7 +92,7 @@ def collect():
             "last_used": p["last_used"].isoformat(timespec="seconds") if p else None,
             "sessions": p["sessions"] if p else 0,
             "last_prompt": p["last_prompt"] if p else None,
-            "exists": Path(path).exists(),
+            "exists": exists,
         }
 
     def sort_key(f):
@@ -119,6 +133,19 @@ def launch(key):
     return 200, f"已在 {f['name']} 開啟新的 Claude Code"
 
 
+def hide(key):
+    """從 dashboard 移除已不存在的資料夾。回傳 (HTTP code, 訊息)。"""
+    f = next((f for f in collect() if f["key"] == key), None)
+    if not f:
+        return 404, "找不到這個資料夾"
+    if f["exists"]:
+        return 409, "資料夾還在，不能移除"
+    hidden = load_hidden() | {key}
+    HIDDEN_FILE.parent.mkdir(exist_ok=True)
+    HIDDEN_FILE.write_text(json.dumps(sorted(hidden), ensure_ascii=False, indent=2), encoding="utf-8")
+    return 200, f"已移除 {f['name']}"
+
+
 class Handler(BaseHTTPRequestHandler):
     def send(self, code, body, ctype):
         data = body.encode("utf-8") if isinstance(body, str) else body
@@ -146,15 +173,16 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         url = urlparse(self.path)
-        if url.path != "/api/launch":
+        action = {"/api/launch": launch, "/api/hide": hide}.get(url.path)
+        if not action:
             return self.send_json({"error": "not found"}, 404)
-        # 會啟動程式，只接受 dashboard 自己發的 request：擋掉其他網頁對 localhost 的 CSRF 與 DNS rebinding
+        # 會啟動程式或寫檔，只接受 dashboard 自己發的 request：擋掉其他網頁對 localhost 的 CSRF 與 DNS rebinding
         port = self.server.server_address[1]
         allowed = {f"127.0.0.1:{port}", f"localhost:{port}"}
         origin = self.headers.get("Origin", "")
         if self.headers.get("Host") not in allowed or origin.removeprefix("http://") not in allowed:
             return self.send_json({"error": "forbidden"}, 403)
-        code, msg = launch(parse_qs(url.query).get("key", [""])[0])
+        code, msg = action(parse_qs(url.query).get("key", [""])[0])
         self.send_json({"message": msg} if code == 200 else {"error": msg}, code)
 
     def log_message(self, *args):  # 每 5 秒輪詢一次，不印存取記錄

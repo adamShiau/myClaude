@@ -21,6 +21,7 @@ myClaude/
 | 目錄 | 主題 | 狀態 |
 |------|------|------|
 | `cc-status-dashboard` | Claude Code 工作資料夾狀態 dashboard（本機 live 網頁） | 第一版可用 |
+| ~~`keel`~~ | 桌面 IDE：取代 terminal 開 Claude session，整合 AI 對話與專案管理 | **已獨立為開源專案** → `D:\github\keel`（github.com/adamShiau/keel） |
 
 ## 工作規則
 
